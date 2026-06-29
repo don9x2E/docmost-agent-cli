@@ -1,0 +1,52 @@
+{
+  "name": "docmost-agent-cli",
+  "version": "0.1.0",
+  "description": "Agent-safe Docmost helper CLI for search, session status, and guarded page automation.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "docmost-agent": "bin/docmost-agent.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YOUR_GITHUB_USERNAME/docmost-agent-cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/YOUR_GITHUB_USERNAME/docmost-agent-cli/issues"
+  },
+  "homepage": "https://github.com/YOUR_GITHUB_USERNAME/docmost-agent-cli#readme",
+  "keywords": [
+    "docmost",
+    "cli",
+    "agent",
+    "automation",
+    "powershell"
+  ],
+  "files": [
+    "bin/",
+    "Docmost-First-Login.cmd",
+    "poc/Docmost-Agent.ps1",
+    "poc/setup-live-docmost-session.ps1",
+    "poc/search-docmost-token.ps1",
+    "poc/Upload-DocmostMarkdown.ps1",
+    "poc/Add-DocmostPageLinks.ps1",
+    "poc/Docmost-CredentialCache.ps1",
+    "poc/Refresh-DocmostSession.ps1",
+    "poc/Protect-DocmostPocSecrets.ps1",
+    "poc/docmost_auth.py",
+    "poc/docmost_md_upload.py",
+    "poc/docmost_json_links.py",
+    "poc/README.md",
+    "poc/AGENT_QUICKSTART.md",
+    "poc/examples/docmost-links.example.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "python -m unittest -v poc.tests.test_docmost_poc",
+    "pack:dry-run": "npm pack --dry-run"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

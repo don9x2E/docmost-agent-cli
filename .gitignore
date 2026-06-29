@@ -1,0 +1,26 @@
+# Local PoC runtime state. Contains Docmost session cache/token and generated search outputs.
+.poc/
+
+# Python/PowerShell transient files
+__pycache__/
+*.pyc
+*.tmp
+
+# Generated internal distribution packages
+dist/
+
+# Local/internal research artifacts that are not part of the public package
+api-*.json
+Plane-*-Manual*.md
+docmost-agent-tools--RepoRoot/
+poc/2026-*.md
+poc/live_location.txt
+poc/get_docmost_page.py
+poc/mock_docmost_server.py
+poc/run_docmost_mock_poc.ps1
+poc/search-docmost-token.legacy.ps1
+poc/interactive-docmost.ps1
+poc/Measure-DocmostSearchSpeed.ps1
+poc/Find-DocmostAbpDocs.ps1
+poc/examples/ai-sw-links.json
+poc/examples/plane-glider-links.json

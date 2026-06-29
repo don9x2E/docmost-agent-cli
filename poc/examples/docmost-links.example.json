@@ -1,0 +1,11 @@
+{
+  "pageId": "replace-with-target-page-id",
+  "sections": {
+    "Related documents": [
+      {
+        "title": "Example runbook",
+        "url": "https://docmost.example.com/s/docs/p/example-runbook"
+      }
+    ]
+  }
+}
