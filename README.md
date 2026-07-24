@@ -29,8 +29,11 @@ docmost-agent -Action SetupSession -DocmostUrl https://docmost.example.com -Docm
 docmost-agent -Action Status -Json
 docmost-agent -Action Search -Queries onboarding,runbook -TitleOnly -AllPages -Json
 docmost-agent -Action UploadMarkdown -MarkdownPath .\docs\runbook.md -Title Runbook -SpaceSlug docs -ParentTitle Guides -DryRun -Json
+docmost-agent -Action UploadMarkdown -MarkdownPath .\notes\design.md -Title Design -SpaceSlug general -ParentTitle AI -UploadLocalImages -ImageRoot 'C:\Users\me\Documents\Obsidian Vault' -DryRun -Json
 docmost-agent -Action AddLinksJson -LinksJson .\poc\examples\docmost-links.example.json -DryRun -Json
 ```
+
+`-UploadLocalImages` uploads local Markdown images (`![](./a.png)`) and Obsidian embeds (`![[a.png]]`) through `/api/files/upload`, then rewrites the page body to Docmost `/api/files/...` URLs. Use `-ImageRoot` when attachments live outside the note folder (typical Obsidian vault root).
 
 Read-only search can refresh an expired session once. Write actions do not automatically retry non-idempotent operations after authorization failure.
 

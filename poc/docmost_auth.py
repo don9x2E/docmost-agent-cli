@@ -187,3 +187,34 @@ class Client:
             return response.json()
         except ValueError as exc:
             raise self.error_cls("Import returned non-JSON response") from exc
+
+    def post_file_upload(self, *, page_id: str, file_path: Path) -> dict[str, Any]:
+        import mimetypes
+
+        self.request_count += 1
+        mime, _ = mimetypes.guess_type(str(file_path))
+        content_type = mime or "application/octet-stream"
+        with file_path.open("rb") as file_handle:
+            files = {"file": (file_path.name, file_handle, content_type)}
+            response = self.session.post(
+                f"{self.base_url}/api/files/upload",
+                data={"pageId": page_id},
+                files=files,
+                timeout=120,
+            )
+        if not response.ok:
+            raise self.error_cls(
+                redact(
+                    f"File upload failed ({file_path.name}): HTTP {response.status_code} {response.text[:300]}",
+                    self.token,
+                )
+            )
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise self.error_cls("File upload returned non-JSON response") from exc
+        if isinstance(payload, dict) and isinstance(payload.get("data"), dict):
+            return payload["data"]
+        if isinstance(payload, dict):
+            return payload
+        raise self.error_cls("File upload returned unexpected JSON shape")

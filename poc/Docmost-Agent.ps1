@@ -24,6 +24,8 @@ param(
     [string[]]$VerifyText,
     [switch]$AllowDuplicate,
     [switch]$ReplaceExisting,
+    [switch]$UploadLocalImages,
+    [string[]]$ImageRoot,
 
     [string]$PageId,
     [string]$LinksJson,
@@ -165,6 +167,8 @@ switch ($Action) {
         if ($OutFile) { $params.OutFile = $OutFile }
         if ($AllowDuplicate) { $params.AllowDuplicate = $true }
         if ($ReplaceExisting) { $params.ReplaceExisting = $true }
+        if ($UploadLocalImages) { $params.UploadLocalImages = $true }
+        if ($ImageRoot) { $params.ImageRoot = $ImageRoot }
         if ($DryRun) { $params.DryRun = $true }
         if ($Json) { $params.Json = $true }
         Invoke-ChildScript -ScriptName 'Upload-DocmostMarkdown.ps1' -Parameters $params

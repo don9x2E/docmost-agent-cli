@@ -1,6 +1,9 @@
 # Local PoC runtime state. Contains Docmost session cache/token and generated search outputs.
 .poc/
 
+# Local agent/runtime tooling state
+.omx/
+
 # Python/PowerShell transient files
 __pycache__/
 *.pyc

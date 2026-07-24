@@ -16,6 +16,8 @@
     [switch]$AllowDuplicate,
     [switch]$ReplaceExisting,
     [switch]$AllowRichReplace,
+    [switch]$UploadLocalImages,
+    [string[]]$ImageRoot,
     [switch]$DryRun,
     [switch]$Json,
     [string]$RepoRoot = (Split-Path -Parent $PSScriptRoot)
@@ -57,6 +59,12 @@ if ($OutFile) { $argsList += @('--out-file', $OutFile) }
 if ($AllowDuplicate) { $argsList += '--allow-duplicate' }
 if ($ReplaceExisting) { $argsList += '--replace-existing' }
 if ($AllowRichReplace) { $argsList += '--allow-rich-replace' }
+if ($UploadLocalImages) { $argsList += '--upload-local-images' }
+if ($ImageRoot) {
+    foreach ($root in $ImageRoot) {
+        if ($root) { $argsList += @('--image-root', $root) }
+    }
+}
 if ($DryRun) { $argsList += '--dry-run' }
 
 & $python.Source @argsList

@@ -29,7 +29,29 @@ docmost-agent -Action UploadMarkdown `
   -Json
 ```
 
-Use `-ReplaceExisting` only when you intend to keep the same page ID and replace Markdown content. Rich pages with links, images, or attachments are refused by default.
+### Obsidian / local images
+
+For design notes that include screenshots:
+
+```powershell
+docmost-agent -Action UploadMarkdown `
+  -MarkdownPath 'C:\Users\me\Documents\Obsidian Vault\projects\design.md' `
+  -Title 'Design' `
+  -SpaceSlug 'general' `
+  -ParentId '<parent-page-id>' `
+  -UploadLocalImages `
+  -ImageRoot 'C:\Users\me\Documents\Obsidian Vault' `
+  -DryRun `
+  -Json
+```
+
+`-UploadLocalImages` supports:
+- standard Markdown: `![](./shot.png)`, `![](images/shot.png)`
+- Obsidian embeds: `![[Pasted image ....png]]`
+
+Missing local files fail the real upload. Dry-run reports `localImages.resolved` / `localImages.missing` without writing. When this flag is set, Markdown replace is allowed even if the target page already has images/links.
+
+Use `-ReplaceExisting` only when you intend to keep the same page ID and replace Markdown content. Rich pages with links, images, or attachments are refused by default unless `-AllowRichReplace` or `-UploadLocalImages` is set.
 
 ## 4. Add Links Without Markdown Round-Trip
 

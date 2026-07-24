@@ -25,8 +25,11 @@ PowerShell/Python helper scripts behind `docmost-agent-cli`. They provide sessio
 ./poc/Docmost-Agent.ps1 -Action Status -Json
 ./poc/Docmost-Agent.ps1 -Action Search -Queries onboarding,runbook -TitleOnly -AllPages -Json
 ./poc/Docmost-Agent.ps1 -Action UploadMarkdown -MarkdownPath .\docs\runbook.md -Title Runbook -SpaceSlug docs -ParentTitle Guides -DryRun -Json
+./poc/Docmost-Agent.ps1 -Action UploadMarkdown -MarkdownPath .\note.md -Title Note -SpaceSlug general -ParentTitle Guides -UploadLocalImages -ImageRoot .\vault -DryRun -Json
 ./poc/Docmost-Agent.ps1 -Action AddLinksJson -LinksJson ./poc/examples/docmost-links.example.json -DryRun -Json
 ```
+
+`-UploadLocalImages` uploads local/Obsidian image references and rewrites them to Docmost file URLs. Optional `-ImageRoot` adds search roots (for example an Obsidian vault root).
 
 Read-only search may refresh an expired session once. Import/update/move operations do not automatically retry non-idempotent writes after authorization failure.
 

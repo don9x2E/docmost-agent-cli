@@ -196,6 +196,8 @@ class UploadHandler(BaseHTTPRequestHandler):
     parent_id = "parent-06"
     duplicate_before_upload = False
     rich_existing_before_upload = False
+    upload_count = 0
+    last_update_body = None
 
     def log_message(self, fmt, *args):
         return
@@ -229,6 +231,40 @@ class UploadHandler(BaseHTTPRequestHandler):
                 return self._send({"message": "markdown missing"}, 400)
             return self._send({"data": {"id": self.created_id}})
 
+        if self.path == "/api/files/upload":
+            raw = self._read_body()
+            UploadHandler.upload_count += 1
+            filename = "shot.png"
+            disposition = self.headers.get("Content-Type", "")
+            # multipart body usually contains filename="..."
+            marker = b'filename="'
+            if marker in raw:
+                start = raw.find(marker) + len(marker)
+                end = raw.find(b'"', start)
+                if end > start:
+                    filename = raw[start:end].decode("utf-8", errors="ignore") or filename
+            file_id = f"file-{UploadHandler.upload_count}"
+            UploadHandler.requests.append(
+                {
+                    "path": self.path,
+                    "content_type": disposition,
+                    "body_len": len(raw),
+                    "fileName": filename,
+                    "id": file_id,
+                }
+            )
+            return self._send(
+                {
+                    "id": file_id,
+                    "fileName": filename.replace(" ", "_"),
+                    "fileSize": len(raw),
+                    "fileExt": Path(filename).suffix or ".png",
+                    "mimeType": "image/png",
+                    "type": "file",
+                    "pageId": self.created_id,
+                }
+            )
+
         body = self._read_json()
         UploadHandler.requests.append({"path": self.path, "body": body})
 
@@ -238,10 +274,18 @@ class UploadHandler(BaseHTTPRequestHandler):
         if self.path == "/api/pages/sidebar-pages":
             if body.get("pageId") == self.parent_id:
                 items = []
-                if self.duplicate_before_upload:
-                    items = [{"id": "existing-1", "title": "Sample-Runbook", "slugId": "existing", "parentPageId": self.parent_id, "hasChildren": False}]
-                if any(r["path"] == "/api/pages/move" for r in self.requests):
+                imported = any(r["path"] == "/api/pages/import" for r in self.requests)
+                moved = any(r["path"] == "/api/pages/move" for r in self.requests)
+                replaced_after_import = imported and any(
+                    r["path"] == "/api/pages/update"
+                    and isinstance(r.get("body"), dict)
+                    and r["body"].get("operation") == "replace"
+                    for r in self.requests
+                )
+                if moved or replaced_after_import:
                     items = [{"id": self.created_id, "title": "Sample-Runbook", "slugId": "slug-upload", "parentPageId": self.parent_id, "hasChildren": False}]
+                elif self.duplicate_before_upload:
+                    items = [{"id": "existing-1", "title": "Sample-Runbook", "slugId": "existing", "parentPageId": self.parent_id, "hasChildren": False}]
                 return self._send({"data": {"items": items, "cursor": None}})
             return self._send({"data": {"items": [{"id": self.parent_id, "title": "Guides", "slugId": "parent-slug", "parentPageId": None, "hasChildren": True}], "cursor": None}})
 
@@ -254,10 +298,14 @@ class UploadHandler(BaseHTTPRequestHandler):
                     content = {"type": "doc", "content": [pm_link_item("기존링크", "http://example.local/existing")]}
                 return self._send({"data": {"id": "existing-1", "slugId": "existing", "title": "Sample-Runbook", "spaceId": self.space_id, "parentPageId": self.parent_id, "content": content}})
             if body.get("pageId") == self.created_id:
-                return self._send({"data": {"id": self.created_id, "slugId": "slug-upload", "title": "Sample-Runbook", "spaceId": self.space_id, "parentPageId": self.parent_id, "content": {"type": "doc", "content": [{"type": "text", "text": "Sample Runbook는 Docmost automation Windows DPAPI"}]}}})
+                text = "Sample Runbook는 Docmost automation Windows DPAPI"
+                if isinstance(UploadHandler.last_update_body, dict) and UploadHandler.last_update_body.get("content"):
+                    text = str(UploadHandler.last_update_body.get("content"))
+                return self._send({"data": {"id": self.created_id, "slugId": "slug-upload", "title": "Sample-Runbook", "spaceId": self.space_id, "parentPageId": self.parent_id, "content": {"type": "doc", "content": [{"type": "text", "text": text}]}}})
             return self._send({"message": "not found"}, 404)
 
         if self.path == "/api/pages/update":
+            UploadHandler.last_update_body = body
             return self._send({"success": True})
         if self.path == "/api/pages/move":
             return self._send({"success": True})
@@ -322,6 +370,8 @@ def serve_upload_mock():
     UploadHandler.requests = []
     UploadHandler.duplicate_before_upload = False
     UploadHandler.rich_existing_before_upload = False
+    UploadHandler.upload_count = 0
+    UploadHandler.last_update_body = None
     server = ThreadingHTTPServer(("127.0.0.1", 0), UploadHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -803,6 +853,127 @@ class DocmostPocTests(unittest.TestCase):
                 assert result.returncode != 0, "rich existing page should not be Markdown-replaced by default"
                 assert "refusing Markdown replace" in combined
                 assert not any(r["path"] == "/api/pages/update" for r in UploadHandler.requests)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_local_image_helpers_parse_markdown_and_obsidian_refs(self):
+        sys.path.insert(0, str(REPO / "poc"))
+        from docmost_md_upload import collect_local_image_refs, plan_local_images, rewrite_markdown_local_images
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            note_dir = root / "notes"
+            note_dir.mkdir()
+            img_rel = note_dir / "local.png"
+            img_rel.write_bytes(b"png-local")
+            img_vault = root / "Pasted image demo.png"
+            img_vault.write_bytes(b"png-vault")
+            md_path = note_dir / "doc.md"
+            md = (
+                "# Sample Runbook\n\n"
+                "![local](./local.png)\n\n"
+                "![[Pasted image demo.png]]\n\n"
+                "![remote](https://example.com/a.png)\n\n"
+                "![](/api/files/already/image.png)\n"
+            )
+            md_path.write_text(md, encoding="utf-8")
+
+            refs = collect_local_image_refs(md)
+            assert [r.kind for r in refs] == ["markdown", "obsidian"]
+            plan = plan_local_images(md, md_path, image_roots=[root])
+            assert plan["uniqueFileCount"] == 2
+            assert plan["missing"] == []
+            rewritten = rewrite_markdown_local_images(
+                md,
+                md_path,
+                {
+                    str(img_rel.resolve()): "/api/files/f1/local.png",
+                    str(img_vault.resolve()): "/api/files/f2/Pasted_image_demo.png",
+                },
+                image_roots=[root],
+            )
+            assert "![local](/api/files/f1/local.png)" in rewritten
+            assert "![Pasted image demo.png](/api/files/f2/Pasted_image_demo.png)" in rewritten
+            assert "https://example.com/a.png" in rewritten
+            assert "/api/files/already/image.png" in rewritten
+            assert "![[" not in rewritten
+
+    def test_upload_markdown_uploads_local_and_obsidian_images(self):
+        server = serve_upload_mock()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_root = Path(tmp)
+                write_session(tmp_root, f"http://127.0.0.1:{server.server_port}")
+                note_dir = tmp_root / "notes"
+                note_dir.mkdir()
+                (note_dir / "local.png").write_bytes(b"png-local")
+                (tmp_root / "Pasted image demo.png").write_bytes(b"png-vault")
+                md = note_dir / "INTRODUCTION.md"
+                md.write_text(
+                    "# Sample Runbook\n\n"
+                    "Sample Runbook는 Docmost automation 테스트입니다.\n\n"
+                    "![local](./local.png)\n\n"
+                    "![[Pasted image demo.png]]\n",
+                    encoding="utf-8",
+                )
+                result = run_pwsh([
+                    "-File", str(UPLOAD_SCRIPT),
+                    "-MarkdownPath", str(md),
+                    "-Title", "Sample-Runbook",
+                    "-SpaceSlug", "docs",
+                    "-ParentTitle", "Guides",
+                    "-UploadLocalImages",
+                    "-ImageRoot", str(tmp_root),
+                    "-RepoRoot", str(tmp_root),
+                    "-Json",
+                ], timeout=60)
+                combined = result.stdout + result.stderr
+                assert TOKEN not in combined, "token must never be printed"
+                assert result.returncode == 0, combined
+                receipt = json.loads(result.stdout)
+                assert receipt["status"] == "uploaded"
+                assert receipt["uploadLocalImages"] is True
+                assert receipt["localImages"]["uniqueFileCount"] == 2
+                assert len(receipt["localImages"]["uploaded"]) == 2
+                paths = [r["path"] for r in UploadHandler.requests]
+                assert paths.count("/api/files/upload") == 2
+                assert "/api/pages/import" in paths
+                assert any(
+                    r["path"] == "/api/pages/update"
+                    and isinstance(r.get("body"), dict)
+                    and "/api/files/" in str(r["body"].get("content", ""))
+                    for r in UploadHandler.requests
+                )
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_upload_markdown_dry_run_reports_local_image_plan(self):
+        server = serve_upload_mock()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_root = Path(tmp)
+                write_session(tmp_root, f"http://127.0.0.1:{server.server_port}")
+                md = tmp_root / "INTRODUCTION.md"
+                md.write_text("# Sample Runbook\n\n![[missing.png]]\n", encoding="utf-8")
+                result = run_pwsh([
+                    "-File", str(UPLOAD_SCRIPT),
+                    "-MarkdownPath", str(md),
+                    "-Title", "Sample-Runbook",
+                    "-SpaceSlug", "docs",
+                    "-ParentTitle", "Guides",
+                    "-UploadLocalImages",
+                    "-DryRun",
+                    "-RepoRoot", str(tmp_root),
+                    "-Json",
+                ], timeout=60)
+                assert result.returncode == 0, result.stderr + result.stdout
+                receipt = json.loads(result.stdout)
+                assert receipt["status"] == "dry-run"
+                assert receipt["localImages"]["missing"][0]["raw"] == "missing.png"
+                assert "/api/files/upload" not in [r["path"] for r in UploadHandler.requests]
+                assert "/api/pages/import" not in [r["path"] for r in UploadHandler.requests]
         finally:
             server.shutdown()
             server.server_close()
